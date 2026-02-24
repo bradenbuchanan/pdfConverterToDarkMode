@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PDF Dark Mode Inverter</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+      /* Custom styles for a better look and feel */
+      body {
+        font-family: 'Inter', sans-serif;
+      }
+
+      #pdf-canvas {
+        max-width: 100%;
+        height: auto;
+      }
+
+      /* --- Theme Styles --- */
+
+      /* Light Mode */
+      .light-mode {
+        background-color: #ffffff;
+      }
+
+      /* Hard Dark Mode (Pure Inversion) */
+      .dark-mode-hard #pdf-canvas {
+        filter: invert(1) hue-rotate(180deg);
+      }
+      .dark-mode-hard {
+        background-color: #111827; /* Near black for container */
+      }
+
+      /* Subtle Dark Mode (Softer Inversion) */
+      .dark-mode-subtle #pdf-canvas {
+        /* Adjusted inversion to better match #2a2929 from white */
+        filter: invert(0.84) hue-rotate(180deg);
+      }
+      .dark-mode-subtle {
+        background-color: #2a2929; /* User's requested subtle background */
+      }
+
+      /* Custom radio button styling */
+      .theme-selector input:checked + label {
+        background-color: #4f46e5;
+        color: white;
+        border-color: #4f46e5;
+      }
+
+      /* Simple loading spinner */
+      .loader {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #4f46e5;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+      }
+
+      /* Smaller loader for the button */
+      .loader-small {
+        display: inline-block;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-top: 2px solid #fff;
+        border-radius: 50%;
+        width: 16px;
+        height: 16px;
+        animation: spin 1s linear infinite;
+        margin-right: 8px;
+        vertical-align: middle;
+      }
+
+      @keyframes spin {
+        0% {
+          transform: rotate(0deg);
+        }
+        100% {
+          transform: rotate(360deg);
+        }
+      }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.11.338/pdf.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  </head>
+  <body
+    class="bg-gray-900 text-white flex flex-col items-center justify-center min-h-screen p-4"
+  >
+    <div
+      class="w-full max-w-4xl mx-auto bg-gray-800 rounded-lg shadow-2xl p-6 md:p-8"
+    >
+      <header class="text-center mb-6">
+        <h1 class="text-3xl md:text-4xl font-bold text-indigo-400">
+          PDF Dark Mode Inverter
+        </h1>
+        <p class="text-gray-400 mt-2">
+          Read PDFs comfortably at night. Just upload a file to get started.
+        </p>
+      </header>
+
+      <div id="upload-container" class="mb-6">
+        <label for="pdf-file" class="sr-only">Choose a PDF file</label>
+        <input
+          type="file"
+          id="pdf-file"
+          accept=".pdf"
+          class="block w-full text-sm text-gray-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-indigo-600 file:text-white hover:file:bg-indigo-700"
+        />
+      </div>
+
+      <div id="pdf-viewer" class="hidden">
+        <div
+          id="pdf-controls"
+          class="flex items-center justify-between bg-gray-700 p-3 rounded-md mb-4"
+        >
+          <button
+            id="prev-page"
+            class="px-4 py-2 bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            &lt; Prev
+          </button>
+          <div class="flex items-center gap-4">
+            <span id="page-num" class="text-lg font-medium"></span>
+            <button
+              id="download-pdf-btn"
+              disabled
+              class="px-3 py-1.5 w-40 text-sm bg-green-600 text-white rounded-md hover:bg-green-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center"
+            >
+              Download PDF
+            </button>
+          </div>
+          <button
+            id="next-page"
+            class="px-4 py-2 bg-indigo-600 rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            Next &gt;
+          </button>
+        </div>
+
+        <div class="flex items-center justify-center my-4">
+          <span class="mr-4 font-medium text-gray-300">Theme:</span>
+          <div
+            class="theme-selector flex items-center border border-gray-600 rounded-lg p-0.5"
+          >
+            <input
+              type="radio"
+              id="theme-light"
+              name="theme"
+              value="light"
+              class="sr-only"
+            />
+            <label
+              for="theme-light"
+              class="px-3 py-1 text-sm rounded-md cursor-pointer transition-colors"
+              >Light</label
+            >
+
+            <input
+              type="radio"
+              id="theme-dark"
+              name="theme"
+              value="dark"
+              class="sr-only"
+              checked
+            />
+            <label
+              for="theme-dark"
+              class="px-3 py-1 text-sm rounded-md cursor-pointer transition-colors"
+              >Dark</label
+            >
+
+            <input
+              type="radio"
+              id="theme-subtle"
+              name="theme"
+              value="subtle"
+              class="sr-only"
+            />
+            <label
+              for="theme-subtle"
+              class="px-3 py-1 text-sm rounded-md cursor-pointer transition-colors"
+              >Subtle</label
+            >
+          </div>
+        </div>
+
+        <div
+          id="canvas-container"
+          class="p-2 rounded-lg relative min-h-[300px] flex items-center justify-center transition-colors duration-300"
+        >
+          <canvas id="pdf-canvas" class="rounded-md shadow-lg hidden"></canvas>
+          <div id="loader" class="loader hidden absolute"></div>
+          <div id="upload-prompt" class="text-center text-gray-400">
+            <svg
+              class="w-16 h-16 mx-auto mb-4 text-gray-500"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                stroke-width="2"
+                d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"
+              ></path>
+            </svg>
+            <p class="text-lg font-medium mb-2">Upload a PDF to get started</p>
+            <p class="text-sm">
+              Choose a file above to convert it to dark mode
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="script.js"></script>
+  </body>
+</html>
